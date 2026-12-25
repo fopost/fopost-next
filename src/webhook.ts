@@ -16,13 +16,7 @@
  */
 
 import { createHmac } from 'node:crypto';
-import {
-  verifyWebhook,
-  verifyWebhookSignature,
-  WebhookError,
-  type ArticlePublishedPayload,
-  type WebhookEvent,
-} from '@fopost/sdk';
+import { verifyWebhookSignature } from '@fopost/sdk';
 import { revalidateFoPost, foPostTags, type FoPostRevalidateTargets } from './cache.js';
 
 export const FOPOST_SIGNATURE_HEADER = 'x-fopost-signature';
@@ -34,14 +28,25 @@ export const FOPOST_WEBHOOK_SECRET_ENV = 'FOPOST_WEBHOOK_SECRET';
 
 /** Events the API can deliver. Mirrors `WEBHOOK_EVENTS` on the server. */
 export const FOPOST_WEBHOOK_EVENTS = [
+  'post.scheduled',
   'post.published',
-  'post.failed',
   'post.partially_failed',
+  'post.failed',
+  'post.deleted',
   'delivery.published',
   'delivery.failed',
   'delivery.delayed',
+  'account.connected',
+  'account.disconnected',
   'account.health_changed',
-  'article.published',
+  'inbox.comment_received',
+  'inbox.mention_received',
+  'inbox.message_received',
+  'inbox.review_received',
+  'inbox.reply_sent',
+  'automation.triggered',
+  'automation.completed',
+  'automation.failed',
 ] as const;
 
 export type FoPostWebhookEvent = (typeof FOPOST_WEBHOOK_EVENTS)[number];
@@ -235,67 +240,5 @@ export function createFoPostWebhookHandler(
     }
 
     return json({ received: true }, 200);
-  };
-}
-
-export interface ArticleWebhookContext {
-  /** Value of `X-FoPost-Delivery`, or `null` when the header is absent. */
-  deliveryId: string | null;
-  request: Request;
-}
-
-export interface ArticleWebhookOptions {
-  /** The website secret from the blog settings. Defaults to `process.env.FOPOST_WEBHOOK_SECRET`. */
-  secret?: string;
-  /** Receives each published article. Return the URL it now lives at to echo it back to FoPost. */
-  onArticlePublished: (
-    article: ArticlePublishedPayload,
-    context: ArticleWebhookContext,
-  ) => string | void | Promise<string | void>;
-}
-
-/**
- * Builds the App Router `POST` handler a website target delivers articles to.
- * Answers `{ ok: true }` to `article.test` and hands `article.published` to the callback.
- *
- * ```ts
- * // app/api/fopost/articles/route.ts
- * export const POST = articleWebhook({
- *   onArticlePublished: async (article) => `https://yourbrand.com/blog/${article.slug}`,
- * });
- * ```
- */
-export function articleWebhook(
-  options: ArticleWebhookOptions,
-): (request: Request) => Promise<Response> {
-  return async function POST(request: Request): Promise<Response> {
-    const secret = options.secret ?? process.env[FOPOST_WEBHOOK_SECRET_ENV];
-    if (!secret) return notConfigured('articleWebhook');
-
-    const rawBody = await request.text();
-    let envelope: WebhookEvent;
-    try {
-      envelope = await verifyWebhook(rawBody, request.headers, secret);
-    } catch (error) {
-      if (error instanceof WebhookError && error.code === 'invalid_body') {
-        return json({ error: 'invalid_payload', message: 'Body is not valid JSON.' }, 400);
-      }
-      return json({ error: 'invalid_signature', message: 'Signature verification failed.' }, 401);
-    }
-
-    if (envelope.event === 'article.test') return json({ ok: true }, 200);
-    if (envelope.event !== 'article.published') {
-      return json({ error: 'unknown_event', message: 'Missing or unrecognized event.' }, 400);
-    }
-
-    try {
-      const url = await options.onArticlePublished(envelope.data as ArticlePublishedPayload, {
-        deliveryId: request.headers.get(FOPOST_DELIVERY_HEADER),
-        request,
-      });
-      return json(typeof url === 'string' ? { url } : { ok: true }, 200);
-    } catch {
-      return json({ error: 'handler_failed', message: 'Webhook handler threw.' }, 500);
-    }
   };
 }
