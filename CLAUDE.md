@@ -63,8 +63,7 @@ Owned by the parent SDK; repeated here only where this package depends on it.
 
 ### Webhook signature scheme (verified against the API source)
 
-The API (`fopost/apps/api/src/workers/webhook.worker.ts`, `services/webhook-dispatcher.ts` and
-`services/blog/publisher.ts`) POSTs `JSON.stringify({ event, data, timestamp })` with:
+The API (`fopost/apps/api/src/workers/webhook.worker.ts`, `services/webhook-dispatcher.ts`) POSTs `JSON.stringify({ event, data, timestamp })` with:
 
 ```
 X-FoPost-Signature:     sha256=<lowercase hex HMAC-SHA256 of the raw body, keyed by the webhook secret>
@@ -79,11 +78,9 @@ signature is preferred and refused past 300 s, the body-only one is the fallback
 header is present. Verify before parsing: `JSON.parse` then `JSON.stringify` changes the bytes and
 the signature will not match. `signFoPostPayload` stays only so tests can sign a body.
 
-Events (`WEBHOOK_EVENTS` in `apps/api/src/handlers/webhooks.ts`): `post.published`, `post.failed`,
-`post.partially_failed`, `delivery.published`, `delivery.failed`, `delivery.delayed`,
-`account.health_changed`, `article.published`. Keep `FOPOST_WEBHOOK_EVENTS` in `src/webhook.ts` in
-sync with that list. `articleWebhook` is the receiver for a blog website target: `article.test`
-answers `{ ok: true }`, `article.published` goes to `onArticlePublished`.
+Events: `FOPOST_WEBHOOK_EVENTS` in `src/webhook.ts` mirrors `WEBHOOK_EVENT_GROUPS` in
+`packages/shared/src/types/webhook.ts`. Keep the two in sync: the handler answers 400 to a name
+that is not on the list.
 
 ## Parent Dependency
 

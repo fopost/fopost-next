@@ -2,6 +2,23 @@
 
 All notable changes to `@fopost/next` are documented here.
 
+## 0.4.0 - 2026-12-25
+
+### Added
+
+- `FOPOST_WEBHOOK_EVENTS` and `createFoPostWebhookHandler()` cover all 19 events the API sends, with
+  the post, account, inbox and automation events.
+
+### Changed
+
+- `@fopost/sdk` requirement moved to `^0.9.1`, whose `Platform` type covers every network the API
+  serves, LinkedIn Pages and WhatsApp included.
+
+### Removed
+
+- **Breaking:** `articleWebhook()` and its types, and the `article.published` event. They received
+  the retired website blog target; the API no longer sends it.
+
 ## 0.3.0 - 2026-10-18
 
 ### Added

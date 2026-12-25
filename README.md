@@ -161,7 +161,7 @@ export const POST = createFoPostWebhookHandler({
 });
 ```
 
-Events: `post.published`, `post.failed`, `post.partially_failed`, `delivery.published`, `delivery.failed`, `delivery.delayed`, `account.health_changed`, `article.published`.
+Events: `post.scheduled`, `post.published`, `post.partially_failed`, `post.failed`, `post.deleted`, `delivery.published`, `delivery.failed`, `delivery.delayed`, `account.connected`, `account.disconnected`, `account.health_changed`, `inbox.comment_received`, `inbox.mention_received`, `inbox.message_received`, `inbox.review_received`, `inbox.reply_sent`, `automation.triggered`, `automation.completed`, `automation.failed`.
 
 Responses: `200 {"received":true}` · `401 invalid_signature` · `400 invalid_payload` / `unknown_event` · `500 webhook_not_configured` / `handler_failed`.
 
@@ -181,26 +181,6 @@ export default createFoPostWebhookApiRoute({
   on: { 'post.published': async ({ payload }) => recordPublished(payload.data) },
 });
 ```
-
-## Receive blog articles
-
-A blog with a `website` target POSTs every published article to your site as a signed `article.published` delivery, and a test from the blog settings sends `article.test`. Mount the receiver and set `FOPOST_WEBHOOK_SECRET` to the website secret shown when you saved the URL, or pass it as `secret`.
-
-```ts
-// app/api/fopost/articles/route.ts
-import { articleWebhook } from '@fopost/next';
-
-export const POST = articleWebhook({
-  onArticlePublished: async (article) => {
-    await saveArticle(article); // id, title, slug, bodyMarkdown, bodyHtml, images, tags, ...
-    return `https://yourbrand.com/blog/${article.slug}`; // optional, echoed back as { url }
-  },
-});
-```
-
-The receiver verifies the signature, answers `200 {"ok":true}` to a test, hands the typed `ArticlePublishedPayload` to your callback, and answers `{"url": "..."}` when the callback returns one. Image URLs in the payload stay fetchable for 6 hours, so download and store your own copy.
-
-The `blog` resource itself (settings, keywords, articles) is on the client: `getFoPostClient().blog.listArticles(workspaceId)`.
 
 ## Caching and revalidation
 
@@ -242,10 +222,9 @@ import { getFoPostClient, FoPostError } from '@fopost/next';
 const fopost = getFoPostClient();
 await fopost.accounts.list({ workspaceId });
 await fopost.ai.generateCaption({ currentCaption: 'shipping today' });
-await fopost.blog.listArticles(workspaceId);
 ```
 
-See the [`@fopost/sdk` README](https://github.com/fopost/fopost-js#readme) for the full surface — `posts`, `accounts`, `workspaces`, `labels`, `ai`, `blog` — plus retries, error handling and the transport contract.
+See the [`@fopost/sdk` README](https://github.com/fopost/fopost-js#readme) for the full surface — `posts`, `accounts`, `workspaces`, `labels`, `ai`, `blogs` — plus retries, error handling and the transport contract.
 
 ## Examples
 

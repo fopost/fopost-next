@@ -5,6 +5,7 @@ import {
   FOPOST_SIGNATURE_HEADER,
   FOPOST_TIMESTAMP_HEADER,
   FOPOST_TIMESTAMPED_SIGNATURE_HEADER,
+  FOPOST_WEBHOOK_EVENTS,
   createFoPostWebhookHandler,
   signFoPostPayload,
   verifyFoPostSignature,
@@ -228,5 +229,26 @@ describe('createFoPostWebhookHandler', () => {
     );
 
     vi.doUnmock('next/cache');
+  });
+});
+
+describe('FOPOST_WEBHOOK_EVENTS', () => {
+  it.each(FOPOST_WEBHOOK_EVENTS)('delivers %s to its handler', async (event) => {
+    const rawBody = JSON.stringify({ event, data: {}, timestamp: '2026-12-25T10:00:00.000Z' });
+    const handler = vi.fn();
+    const POST = createFoPostWebhookHandler({ secret: SECRET, on: { [event]: handler } });
+    const response = await POST(post(rawBody, { [FOPOST_SIGNATURE_HEADER]: sign(rawBody) }));
+    expect(response.status).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('covers inbox, account and automation events', () => {
+    expect(FOPOST_WEBHOOK_EVENTS).toEqual(
+      expect.arrayContaining([
+        'inbox.message_received',
+        'account.disconnected',
+        'automation.failed',
+      ]),
+    );
   });
 });
